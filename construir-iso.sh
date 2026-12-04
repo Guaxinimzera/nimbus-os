@@ -206,13 +206,26 @@ CHROME_DESKTOP=""
 for f in google-chrome.desktop chromium.desktop; do [ -f "/usr/share/applications/$f" ] && { CHROME_DESKTOP=$f; break; }; done
 
 # ---------- temas WhiteSur ----------
+apt-get install -y xz-utils >/dev/null 2>&1 || true
 for repo in WhiteSur-gtk-theme WhiteSur-icon-theme WhiteSur-cursors; do
-  git clone -q --depth=1 "https://github.com/vinceliuice/$repo.git" "/tmp/$repo" \
-    && ( cd "/tmp/$repo" && ./install.sh </dev/null >/dev/null 2>&1 ) && log "$repo ok" || log "falha $repo"
-  rm -rf "/tmp/$repo"
+  if git clone -q --depth=1 "https://github.com/vinceliuice/$repo.git" "/tmp/$repo"; then
+    if ( cd "/tmp/$repo" && ./install.sh </dev/null >"/tmp/$repo.log" 2>&1 ); then log "$repo ok"
+    else
+      log "falha $repo — últimas linhas:"; tail -n 25 "/tmp/$repo.log" | sed 's/^/[nimbus]   /'
+      # Plano B: o repositório traz o tema já pronto em release/*.tar.xz
+      for f in "/tmp/$repo"/release/*.tar.xz; do
+        [ -f "$f" ] && tar -xJf "$f" -C /usr/share/themes && log "extraído $(basename "$f")"
+      done
+    fi
+  else log "não baixou $repo"; fi
+  rm -rf "/tmp/$repo" "/tmp/$repo.log"
 done
+log "temas: $(ls /usr/share/themes | tr '\n' ' ')"
 GTK_T="WhiteSur-$COR"; ICON_T="WhiteSur-dark"; [ "$COR" = Light ] && ICON_T="WhiteSur"; CURSOR_T="WhiteSur-cursors"
+[ -d "/usr/share/themes/$GTK_T" ] || { alt="$(ls /usr/share/themes | grep -m1 -E "^WhiteSur-$COR")"; [ -n "$alt" ] && GTK_T="$alt"; }
 XFWM_T="$GTK_T"
+[ -d "/usr/share/themes/$XFWM_T/xfwm4" ] || { alt="$(ls -d /usr/share/themes/WhiteSur*$COR*/xfwm4 2>/dev/null | head -1)"; [ -n "$alt" ] && XFWM_T="$(basename "$(dirname "$alt")")"; }
+log "tema escolhido: GTK=$GTK_T  janelas=$XFWM_T  ícones=$ICON_T"
 [ -d "/usr/share/themes/$GTK_T" ] || { GTK_T="Adwaita-dark"; [ "$COR" = Light ] && GTK_T="Adwaita"; XFWM_T="Default"; }
 [ -d "/usr/share/icons/$ICON_T" ] || ICON_T="Adwaita"
 [ -d "/usr/share/icons/$CURSOR_T" ] || CURSOR_T="Adwaita"
